@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { RouteListener } from './models.js'
-import { getBody, getJsonBody, getStringBody, getUrlEncodedBody, redirect, sendJson, sendText } from './utils.js'
+import { getBody, getJsonBody, getStringBody, getUrlEncodedBody, redirect, sendHtml, sendJson, sendText } from './utils.js'
 
 interface IRoute {
   method: string
@@ -20,8 +20,18 @@ export class Router {
 
   constructor(options: IRouterOptions = {}) {
     this._options = {
-      maxBodySize: parseMaxBodySize(options),
+      maxBodySize: this.parseMaxBodySize(options),
     }
+  }
+
+  private parseMaxBodySize({ maxBodySize = '1m' }: IRouterOptions) {
+    const match = /^(\d+(?:\.\d+)?)([kmg])$/.exec(maxBodySize)
+    if (!match) {
+      throw new Error(`Invalid maxBodySize "${maxBodySize}": expected a number followed by k, m or g`)
+    }
+
+    const [, value, unit] = match
+    return Number(value) * (unit === 'k' ? 1_000 : unit === 'm' ? 1_000_000 : 1_000_000_000)
   }
 
   use(...listeners: RouteListener[]) {
@@ -57,6 +67,7 @@ export class Router {
   async listen(req: IncomingMessage, res: ServerResponse) {
     res.json = sendJson.bind(res)
     res.text = sendText.bind(res)
+    res.html = sendHtml.bind(res)
     res.redirect = redirect.bind(res)
 
     if (!req.method || !req.url) {
@@ -65,7 +76,8 @@ export class Router {
       return
     }
 
-    req.method = req.method.toLowerCase()
+    const reqMethod = req.method.toLowerCase()
+    req.method = reqMethod
     req.body = {
       raw: getBody.bind(req, this._options.maxBodySize),
       text: getStringBody.bind(req, this._options.maxBodySize),
@@ -86,7 +98,7 @@ export class Router {
         continue
       }
 
-      if (req.method !== route.method) {
+      if (!this.matchMethod(route.method, reqMethod)) {
         continue
       }
 
@@ -104,7 +116,8 @@ export class Router {
     }
 
     const catchAllRoute = this._routes.find(
-      (route): route is IRoute => typeof route !== 'function' && route.method === req.method && route.path === '*',
+      (route): route is IRoute =>
+        typeof route !== 'function' && this.matchMethod(route.method, reqMethod) && route.path === '*',
     )
     if (catchAllRoute) {
       for (const listener of catchAllRoute.listeners) {
@@ -132,11 +145,12 @@ export class Router {
 
     for (let i = 0; i < routeParts.length; i++) {
       if (routeParts[i].startsWith(':')) {
-        if (!reqParts[i]) {
+        const param = this.decodeParam(reqParts[i])
+        if (!param) {
           return
         }
 
-        params[routeParts[i].slice(1)] = reqParts[i]
+        params[routeParts[i].slice(1)] = param
         continue
       }
 
@@ -147,14 +161,24 @@ export class Router {
 
     return params
   }
-}
 
-function parseMaxBodySize({ maxBodySize = '1m' }: IRouterOptions) {
-  const match = /^(\d+(?:\.\d+)?)([kmg])$/.exec(maxBodySize)
-  if (!match) {
-    throw new Error(`Invalid maxBodySize "${maxBodySize}": expected a number followed by k, m or g`)
+  private matchMethod(routeMethod: string, reqMethod: string) {
+    if (reqMethod === routeMethod) {
+      return true
+    }
+
+    if (reqMethod === 'head' && routeMethod === 'get') {
+      return true
+    }
+
+    return false
   }
 
-  const [, value, unit] = match
-  return Number(value) * (unit === 'k' ? 1_000 : unit === 'm' ? 1_000_000 : 1_000_000_000)
+  private decodeParam(value: string) {
+    try {
+      return decodeURIComponent(value)
+    } catch {
+      return undefined
+    }
+  }
 }

@@ -15,6 +15,7 @@ declare module 'node:http' {
   interface ServerResponse {
     json: (obj: unknown) => void
     text: (text: string) => void
+    html: (html: string) => void
     redirect: (location: string, status?: number) => void
   }
 }

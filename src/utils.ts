@@ -63,19 +63,19 @@ export function sendJson(this: ServerResponse, obj: unknown) {
 
 export function sendText(this: ServerResponse, text: string) {
   if (!this.hasHeader('content-type')) {
-    this.setHeader('content-type', 'text/plain')
+    this.setHeader('content-type', 'text/plain; charset=utf-8')
   }
   this.end(text)
 }
 
 export function sendHtml(this: ServerResponse, html: string) {
   if (!this.hasHeader('content-type')) {
-    this.setHeader('content-type', 'text/html')
+    this.setHeader('content-type', 'text/html; charset=utf-8')
   }
   this.end(html)
 }
 
-export function redirect(this: ServerResponse, location: string, statusCode = 301) {
+export function redirect(this: ServerResponse, location: string, statusCode = 302) {
   this.setHeader('location', location)
   this.statusCode = statusCode
   this.end()

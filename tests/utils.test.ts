@@ -92,7 +92,7 @@ describe('sendText', () => {
   it('should set content-type header', () => {
     const res = mockRes()
     sendText.call(res, 'value')
-    expect(res.setHeader).toHaveBeenCalledWith('content-type', 'text/plain')
+    expect(res.setHeader).toHaveBeenCalledWith('content-type', 'text/plain; charset=utf-8')
   })
 
   it('should no override content-type header', () => {
@@ -112,7 +112,7 @@ describe('sendHtml', () => {
   it('should set content-type header', () => {
     const res = mockRes()
     sendHtml.call(res, 'value')
-    expect(res.setHeader).toHaveBeenCalledWith('content-type', 'text/html')
+    expect(res.setHeader).toHaveBeenCalledWith('content-type', 'text/html; charset=utf-8')
   })
 
   it('should no override content-type header', () => {
@@ -138,13 +138,13 @@ describe('redirect', () => {
   it('should use default status code', () => {
     const res = mockRes()
     redirect.call(res, 'http://test.com')
-    expect(res.statusCode).toBe(301)
+    expect(res.statusCode).toBe(302)
   })
 
   it('should set status code', () => {
     const res = mockRes()
-    redirect.call(res, 'http://test.com', 302)
-    expect(res.statusCode).toBe(302)
+    redirect.call(res, 'http://test.com', 301)
+    expect(res.statusCode).toBe(301)
   })
 
   it('should end response', () => {

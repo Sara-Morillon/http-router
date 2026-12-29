@@ -77,6 +77,7 @@ describe('listen', () => {
 
     expect(res.json).toEqual(expect.any(Function))
     expect(res.text).toEqual(expect.any(Function))
+    expect(res.html).toEqual(expect.any(Function))
     expect(res.redirect).toEqual(expect.any(Function))
   })
 

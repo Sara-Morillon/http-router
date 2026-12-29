@@ -55,7 +55,8 @@ router
 - `:name` matches exactly one non-empty path segment.
 - `*` is a catch-all, not a pattern: `/files/*` does not work. It is tried after everything else, wherever it is declared.
 - If nothing matches, the router responds with an empty 404.
-- `HEAD` and `OPTIONS` have no dedicated method. Handle them in a middleware if you need them.
+- `HEAD` requests use the `get` routes. Node.js does not send the body, so your listeners do not need to handle them separately.
+- `OPTIONS` has no dedicated method. Handle it in a middleware if you need it.
 
 ### Listeners
 
@@ -97,7 +98,9 @@ There is no `next()` function, so two rules apply:
 | `req.body.json()` | Body parsed as JSON, typed `unknown` |
 | `req.body.encoded()` | URL-encoded body as an object, typed `unknown`. If a key is repeated, the last value wins |
 
-Route parameters are raw user input. They are not URL-decoded (`/users/a%20b` gives `a%20b`), and a parameter can be `..`. Validate them before using them, especially to build a file path.
+Route parameters are URL-decoded: `/users/a%20b` gives `a b`. If the encoding is invalid (`/users/%`), the route does not match. Only parameters are decoded: the fixed parts of a path are compared with the URL as it was sent.
+
+Parameters are user input. They can be `..` or contain slashes: `/files/..%2Fsecret` gives `../secret`. Validate them before using them, especially to build a file path.
 
 ### Reading the body
 
@@ -115,21 +118,12 @@ After a `PayloadTooLargeError`, do not read the body again: the result could be 
 | --- | --- |
 | `res.json(value)` | Sends `value` as JSON |
 | `res.text(text)` | Sends plain text |
-| `res.redirect(location, status?)` | Redirects, with status 301 by default |
+| `res.html(html)` | Sends HTML. The content is not escaped |
+| `res.redirect(location, status?)` | Redirects, with status 302 by default |
 
-`json` and `text` keep the `content-type` header if you have already set it. The default ones do not include a charset.
+`json`, `text` and `html` set the `content-type` header, unless you have already set it. `text` and `html` declare the UTF-8 charset.
 
-Browsers cache 301 redirects. Pass 302 for a temporary one: `res.redirect('/login', 302)`.
-
-To send HTML, use the `sendHtml` helper:
-
-```ts
-import { sendHtml } from '@saramorillon/http-router'
-
-router.get('/', (req, res) => {
-  sendHtml.call(res, '<h1>Hello</h1>')
-})
-```
+For a permanent redirect, pass 301: `res.redirect('/new-page', 301)`. Browsers can cache it, so use it only if the redirect will not change.
 
 ## Options
 
