@@ -102,19 +102,8 @@ describe('listen', () => {
     expect(res.end).toHaveBeenCalled()
   })
 
-  it('should return 404 error if host is not defined', async () => {
-    const req = mockReq({ headers: {} })
-    const res = mockRes()
-
-    const router = new Router()
-    await router.listen(req, res)
-
-    expect(res.statusCode).toBe(404)
-    expect(res.end).toHaveBeenCalled()
-  })
-
   it('should add req.body helpers', async () => {
-    const req = mockReq({ headers: { host: 'localhost' } })
+    const req = mockReq()
     const res = mockRes()
 
     const router = new Router()
@@ -126,46 +115,6 @@ describe('listen', () => {
     expect(req.body.encoded).toEqual(expect.any(Function))
   })
 
-  it('should set request protocol with "x-forwarded-proto" header', async () => {
-    const req = mockReq({ headers: { host: 'localhost', 'x-forwarded-proto': 'http' } })
-    const res = mockRes()
-
-    const router = new Router()
-    await router.listen(req, res)
-
-    expect(req.protocol).toBe('http')
-  })
-
-  it('should set request protocol with "x-forwarded-proto" header as https', async () => {
-    const req = mockReq({ headers: { host: 'localhost', 'x-forwarded-proto': 'https' } })
-    const res = mockRes()
-
-    const router = new Router()
-    await router.listen(req, res)
-
-    expect(req.protocol).toBe('https')
-  })
-
-  it('should set request protocol without "x-forwarded-proto" header and without encryption', async () => {
-    const req = mockReq()
-    const res = mockRes()
-
-    const router = new Router()
-    await router.listen(req, res)
-
-    expect(req.protocol).toBe('http')
-  })
-
-  it('should set request protocol without "x-forwarded-proto" header and with encryption', async () => {
-    const req = mockReq({ socket: { encrypted: true } as never })
-    const res = mockRes()
-
-    const router = new Router()
-    await router.listen(req, res)
-
-    expect(req.protocol).toBe('https')
-  })
-
   it('should set request method to lower case', async () => {
     const req = mockReq()
     const res = mockRes()
@@ -174,16 +123,6 @@ describe('listen', () => {
     await router.listen(req, res)
 
     expect(req.method).toBe('get')
-  })
-
-  it('should set request base URL', async () => {
-    const req = mockReq()
-    const res = mockRes()
-
-    const router = new Router()
-    await router.listen(req, res)
-
-    expect(req.baseUrl).toBe('http://localhost')
   })
 
   it('should set request query params', async () => {

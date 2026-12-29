@@ -2,8 +2,6 @@ import 'node:http'
 
 declare module 'node:http' {
   interface IncomingMessage {
-    protocol: 'http' | 'https'
-    baseUrl: string
     params: Record<string, string>
     query: URLSearchParams
     body: {

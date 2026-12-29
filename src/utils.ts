@@ -85,13 +85,20 @@ export function serveStatic(root = 'public') {
   const rootPath = resolve(root)
 
   return async (req: IncomingMessage, res: ServerResponse) => {
-    const filePath = resolve(rootPath, req.url?.replace('/', '') || 'index.html')
-    if (!filePath.startsWith(rootPath + sep)) {
-      res.statusCode = 404
-      res.end()
-      return
-    }
     try {
+      const [pathname] = (req.url ?? '/').split('?')
+      const filePath = resolve(rootPath, decodeURIComponent(pathname).replace('/', '') || 'index.html')
+      const isOutsideRoot = !filePath.startsWith(rootPath + sep)
+      const isHidden = filePath
+        .slice(rootPath.length)
+        .split(sep)
+        .some((part) => part.startsWith('.'))
+      if (isOutsideRoot || isHidden) {
+        res.statusCode = 404
+        res.end()
+        return
+      }
+
       const content = await readFile(filePath)
       res.setHeader('content-type', mime.getType(filePath) || 'application/octet-stream')
       res.end(content)

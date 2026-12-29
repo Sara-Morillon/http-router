@@ -59,28 +59,19 @@ export class Router {
     res.text = sendText.bind(res)
     res.redirect = redirect.bind(res)
 
-    if (!req.method || !req.url || !req.headers.host) {
+    if (!req.method || !req.url) {
       res.statusCode = 404
       res.end()
       return
     }
 
+    req.method = req.method.toLowerCase()
     req.body = {
       raw: getBody.bind(req, this._options.maxBodySize),
       text: getStringBody.bind(req, this._options.maxBodySize),
       json: getJsonBody.bind(req, this._options.maxBodySize),
       encoded: getUrlEncodedBody.bind(req, this._options.maxBodySize),
     }
-
-    if (req.headers['x-forwarded-proto'] === 'http' || req.headers['x-forwarded-proto'] === 'https') {
-      req.protocol = req.headers['x-forwarded-proto']
-    } else if ('encrypted' in req.socket) {
-      req.protocol = 'https'
-    } else {
-      req.protocol = 'http'
-    }
-    req.method = req.method.toLowerCase()
-    req.baseUrl = `${req.protocol}://${req.headers.host}`
 
     const [pathname, ...search] = req.url.split('?')
     req.query = new URLSearchParams(search.join('?'))
