@@ -8,8 +8,21 @@ interface IRoute {
   listeners: RouteListener[]
 }
 
+interface IRouterOptions {
+  maxBodySize?: `${number}${'k' | 'm' | 'g'}`
+}
+
 export class Router {
   private _routes: (IRoute | RouteListener)[] = []
+  private _options: {
+    maxBodySize: number
+  }
+
+  constructor(options: IRouterOptions = {}) {
+    this._options = {
+      maxBodySize: parseMaxBodySize(options),
+    }
+  }
 
   use(...listeners: RouteListener[]) {
     this._routes.push(...listeners)
@@ -53,10 +66,10 @@ export class Router {
     }
 
     req.body = {
-      raw: getBody.bind(req),
-      text: getStringBody.bind(req),
-      json: getJsonBody.bind(req),
-      encoded: getUrlEncodedBody.bind(req),
+      raw: getBody.bind(req, this._options.maxBodySize),
+      text: getStringBody.bind(req, this._options.maxBodySize),
+      json: getJsonBody.bind(req, this._options.maxBodySize),
+      encoded: getUrlEncodedBody.bind(req, this._options.maxBodySize),
     }
 
     if (req.headers['x-forwarded-proto'] === 'http' || req.headers['x-forwarded-proto'] === 'https') {
@@ -69,14 +82,16 @@ export class Router {
     req.method = req.method.toLowerCase()
     req.baseUrl = `${req.protocol}://${req.headers.host}`
 
-    const { pathname, searchParams } = new URL(req.url, req.baseUrl)
-
-    req.query = searchParams
+    const [pathname, ...search] = req.url.split('?')
+    req.query = new URLSearchParams(search.join('?'))
     req.params = {}
 
     for (const route of this._routes) {
       if (typeof route === 'function') {
         await route(req, res)
+        if (res.writableEnded) {
+          return
+        }
         continue
       }
 
@@ -89,6 +104,9 @@ export class Router {
         for (const listener of route.listeners) {
           req.params = params
           await listener(req, res)
+          if (res.writableEnded) {
+            return
+          }
         }
         return
       }
@@ -100,6 +118,9 @@ export class Router {
     if (catchAllRoute) {
       for (const listener of catchAllRoute.listeners) {
         await listener(req, res)
+        if (res.writableEnded) {
+          return
+        }
       }
       return
     }
@@ -135,4 +156,14 @@ export class Router {
 
     return params
   }
+}
+
+function parseMaxBodySize({ maxBodySize = '1m' }: IRouterOptions) {
+  const match = /^(\d+(?:\.\d+)?)([kmg])$/.exec(maxBodySize)
+  if (!match) {
+    throw new Error(`Invalid maxBodySize "${maxBodySize}": expected a number followed by k, m or g`)
+  }
+
+  const [, value, unit] = match
+  return Number(value) * (unit === 'k' ? 1_000 : unit === 'm' ? 1_000_000 : 1_000_000_000)
 }
