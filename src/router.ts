@@ -1,6 +1,15 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { RouteListener } from './models.js'
-import { getBody, getJsonBody, getStringBody, getUrlEncodedBody, redirect, sendHtml, sendJson, sendText } from './utils.js'
+import {
+  getBody,
+  getJsonBody,
+  getStringBody,
+  getUrlEncodedBody,
+  redirect,
+  sendHtml,
+  sendJson,
+  sendText,
+} from './utils.js'
 
 interface IRoute {
   method: string

@@ -1,6 +1,48 @@
 import { Router } from '../src/router.js'
 import { mockReq, mockRes } from './mocks.js'
 
+describe('parseMaxBodySize', () => {
+  it('should return default size', () => {
+    const router = new Router()
+    expect(router['parseMaxBodySize']({})).toBe(1_000_000)
+  })
+
+  it('should return size in kilobytes', () => {
+    const router = new Router()
+    expect(router['parseMaxBodySize']({ maxBodySize: '5k' })).toBe(5_000)
+  })
+
+  it('should return size in megabytes', () => {
+    const router = new Router()
+    expect(router['parseMaxBodySize']({ maxBodySize: '5m' })).toBe(5_000_000)
+  })
+
+  it('should return size in gigabytes', () => {
+    const router = new Router()
+    expect(router['parseMaxBodySize']({ maxBodySize: '5g' })).toBe(5_000_000_000)
+  })
+
+  it('should return decimal size', () => {
+    const router = new Router()
+    expect(router['parseMaxBodySize']({ maxBodySize: '1.5m' })).toBe(1_500_000)
+  })
+
+  it('should throw an error if unit is invalid', () => {
+    const router = new Router()
+    expect(() => router['parseMaxBodySize']({ maxBodySize: '1mb' as never })).toThrow('Invalid maxBodySize "1mb"')
+  })
+
+  it('should throw an error if value is missing', () => {
+    const router = new Router()
+    expect(() => router['parseMaxBodySize']({ maxBodySize: 'm' as never })).toThrow('Invalid maxBodySize "m"')
+  })
+
+  it('should throw an error if value is negative', () => {
+    const router = new Router()
+    expect(() => router['parseMaxBodySize']({ maxBodySize: '-1m' })).toThrow('Invalid maxBodySize "-1m"')
+  })
+})
+
 describe('use', () => {
   it('should add listener to routes', () => {
     const listener = vi.fn()
@@ -136,6 +178,16 @@ describe('listen', () => {
     expect(req.query).toEqual(new URLSearchParams({ param: 'value' }))
   })
 
+  it('should set request query params with question mark in value', async () => {
+    const req = mockReq({ url: '/test?param=value1?value2' })
+    const res = mockRes()
+
+    const router = new Router()
+    await router.listen(req, res)
+
+    expect(req.query).toEqual(new URLSearchParams({ param: 'value1?value2' }))
+  })
+
   it('should init request params', async () => {
     const req = mockReq()
     const res = mockRes()
@@ -163,6 +215,19 @@ describe('listen', () => {
     expect(listener1).not.toHaveBeenCalled()
     expect(listener2).toHaveBeenCalledWith(req, res)
     expect(listener3).not.toHaveBeenCalled()
+  })
+
+  it('should call matching get route with HEAD method', async () => {
+    const req = mockReq({ method: 'HEAD' })
+    const res = mockRes()
+
+    const listener = vi.fn()
+
+    const router = new Router()
+    router.get('/', listener)
+    await router.listen(req, res)
+
+    expect(listener).toHaveBeenCalledWith(req, res)
   })
 
   it('should not call matching route without params', async () => {
@@ -247,6 +312,35 @@ describe('listen', () => {
     expect(listener).toHaveBeenCalledWith(req, res)
   })
 
+  it('should call catch all get route with HEAD method', async () => {
+    const req = mockReq({ method: 'HEAD' })
+    const res = mockRes()
+
+    const listener = vi.fn()
+
+    const router = new Router()
+    router.get('*', listener)
+    await router.listen(req, res)
+
+    expect(listener).toHaveBeenCalledWith(req, res)
+  })
+
+  it('should not call catch all route before matching route', async () => {
+    const req = mockReq()
+    const res = mockRes()
+
+    const listener1 = vi.fn()
+    const listener2 = vi.fn()
+
+    const router = new Router()
+    router.get('*', listener1)
+    router.get('/', listener2)
+    await router.listen(req, res)
+
+    expect(listener1).not.toHaveBeenCalled()
+    expect(listener2).toHaveBeenCalledWith(req, res)
+  })
+
   it('should return 404 error if route does not exist', async () => {
     const req = mockReq()
     const res = mockRes()
@@ -256,6 +350,29 @@ describe('listen', () => {
 
     expect(res.statusCode).toBe(404)
     expect(res.end).toHaveBeenCalled()
+  })
+
+  it('should return 404 error if url is a double slash', async () => {
+    const req = mockReq({ url: '//' })
+    const res = mockRes()
+
+    const router = new Router()
+    await router.listen(req, res)
+
+    expect(res.statusCode).toBe(404)
+    expect(res.end).toHaveBeenCalled()
+  })
+
+  it('should throw an error if listener fails', async () => {
+    const req = mockReq()
+    const res = mockRes()
+
+    const listener = vi.fn().mockRejectedValue(new Error('Listener error'))
+
+    const router = new Router()
+    router.get('/', listener)
+
+    await expect(router.listen(req, res)).rejects.toThrow('Listener error')
   })
 })
 
@@ -283,5 +400,37 @@ describe('matchRoute', () => {
   it('should return params', () => {
     const router = new Router()
     expect(router['matchRoute']('/:id', '/1')).toEqual({ id: '1' })
+  })
+
+  it('should return decoded params', () => {
+    const router = new Router()
+    expect(router['matchRoute']('/:id', '/1%20%2F%202')).toEqual({ id: '1 / 2' })
+  })
+
+  it('should return undefined if params are not correctly encoded', () => {
+    const router = new Router()
+    expect(router['matchRoute']('/:id', '/%')).toBeUndefined()
+  })
+})
+
+describe('matchMethod', () => {
+  it('should return true if methods match', () => {
+    const router = new Router()
+    expect(router['matchMethod']('post', 'post')).toBe(true)
+  })
+
+  it('should return true if request method is head and route method is get', () => {
+    const router = new Router()
+    expect(router['matchMethod']('get', 'head')).toBe(true)
+  })
+
+  it('should return false if request method is head and route method is not get', () => {
+    const router = new Router()
+    expect(router['matchMethod']('post', 'head')).toBe(false)
+  })
+
+  it('should return false if methods do not match', () => {
+    const router = new Router()
+    expect(router['matchMethod']('get', 'post')).toBe(false)
   })
 })

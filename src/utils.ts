@@ -8,8 +8,13 @@ export class PayloadTooLargeError extends Error {}
 
 export function getBody(this: Readable, maxBodySize: number) {
   return new Promise<Buffer>((resolve, reject) => {
-    if (this.destroyed || this.readableEnded) {
-      reject(new Error('Body already read or connection closed'))
+    if (this.readableEnded) {
+      reject(new Error('Body already read'))
+      return
+    }
+
+    if (this.destroyed) {
+      reject(new Error('Connection closed'))
       return
     }
 
